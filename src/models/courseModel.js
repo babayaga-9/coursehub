@@ -2,17 +2,16 @@ import { Schema, model } from "mongoose";
 
 const courseSchema = new Schema(
   {
-    name: {
+    title: {
       type: String,
       required: [true, "Course name is required"],
       trim: true,
       minLength: 2,
       maxLength: 50,
     },
-    summary: {
+    description: {
       type: String,
       required: [true, "Summary is required"],
-      minLength: 6,
     },
     price: {
       type: Number,
@@ -27,6 +26,11 @@ const courseSchema = new Schema(
     slug: {
       type: String,
       required: [true, "Slug is required"],
+    },
+    averageRating: {
+      type: Number,
+      required: [true, "Avg. Rating is required"],
+      default: 5,
     },
   },
   { timestamps: true },
