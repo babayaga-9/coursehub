@@ -1,6 +1,7 @@
 import jwt from "jsonwebtoken";
-
-const users = [];
+import User from "../models/userModel";
+import bcrypt from "bcryptjs";
+import mongoose from "mongoose";
 
 const generateAccessToken = (user) => {
   return jwt.sign({ sub: user._id, role: user.role }, process.env.JWT_SECRET, {
@@ -16,26 +17,93 @@ const generateRefreshToken = (user) => {
   );
 };
 
-export const login = (req, res) => {
-  const { username, password } = req.body; // passowrd hashing and check add here
-  // replace with mongoose call
-  const user = users.find(
-    (u) => u.username === username && u.password === password,
-  );
+export const signUp = async (req, res, next) => {
+  const session = await mongoose.startSession();
+  session.startTransaction();
+  try {
+    const { name, email, password } = req.body;
+    const existingUser = await User.findOne({ email });
+    if (existingUser) {
+      const error = new Error("User already exists");
+      error.statusCode = 409;
+      throw error;
+    }
+    const newUsers = await User.create(
+      [
+        {
+          name: name,
+          email: email,
+          password: password,
+          role: "PUBLIC",
+          active: true,
+        },
+      ],
+      {
+        session,
+      },
+    );
+    const accessToken = generateAccessToken(newUsers[0]);
+    const refreshToken = generateRefreshToken(newUsers[0]);
+    await session.commitTransaction();
+    session.endSession();
+    res.cookie("refreshToken", refreshToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "strict",
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    });
+    res.status(200).json({
+      success: true,
+      message: "Signed up successfully",
+      data: {
+        token: accessToken,
+        user: newUsers[0],
+      },
+    });
+  } catch (err) {
+    await session.abortTransaction();
+    session.endSession();
+    next(err);
+  }
+};
 
-  if (!user) return res.status(401).json({ message: "Invalid credentials" });
-
-  const accessToken = generateAccessToken(user);
-  const refreshToken = generateRefreshToken(user);
-
-  res.cookie("refreshToken", refreshToken, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "strict",
-    maxAge: 7 * 24 * 60 * 60 * 1000,
-  });
-
-  res.json({ message: "Logged in successfully", token: accessToken });
+export const signIn = async (req, res, next) => {
+  try {
+    const { email, password } = req.body;
+    const existingUser = await User.findOne({ email });
+    if (!existingUser) {
+      const err = new Error("User not found!");
+      err.statusCode = 404;
+      throw err;
+    }
+    const isPasswordValid = await bcrypt.compare(
+      password,
+      existingUser.password,
+    );
+    if (!isPasswordValid) {
+      const error = new Error("Invalid password!");
+      error.statusCode = 401;
+      throw error;
+    }
+    const accessToken = generateAccessToken(existingUser);
+    const refreshToken = generateRefreshToken(existingUser);
+    res.cookie("refreshToken", refreshToken, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "strict",
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    });
+    res.status(200).json({
+      success: true,
+      message: "Signed in successfully",
+      data: {
+        token: accessToken,
+        user: existingUser,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
 };
 
 export const refresh = (req, res) => {
@@ -52,7 +120,7 @@ export const refresh = (req, res) => {
   });
 };
 
-export const logout = (req, res) => {
+export const signOut = (req, res) => {
   res.clearCookie("refreshToken");
   res.json({ message: "Logged out successfully" });
 };

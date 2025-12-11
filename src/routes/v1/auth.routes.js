@@ -1,16 +1,16 @@
 import { Router } from "express";
-import { login, logout, refresh } from "../../controllers/auth.controller.js";
+import {
+  refresh,
+  signIn,
+  signOut,
+  signUp,
+} from "../../controllers/auth.controller.js";
 
 const authRouter = Router();
 
-authRouter.post("sign-up", (req, res) => {
-  res.status(200).json({
-    message: "Signed up successfully",
-  });
-});
-
-authRouter.post("sign-in", login);
-authRouter.post("sign-out", logout);
+authRouter.post("sign-up", signUp);
+authRouter.post("sign-in", signIn);
+authRouter.post("sign-out", signOut);
 authRouter.post("refresh", refresh);
 
 export default authRouter;

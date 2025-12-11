@@ -29,11 +29,6 @@ const userSchema = new Schema(
       default: "PUBLIC",
       required: [true, "User role is required"],
     },
-    confirmPassword: {
-      type: String,
-      required: [true, "Confirm password is required"],
-      minLength: 6,
-    },
     active: {
       type: Boolean,
       default: true,
@@ -50,8 +45,6 @@ userSchema.pre("save", async function (next) {
   const salt = await bcrypt.genSalt(10);
   const hashedPassword = await bcrypt.hash(this.password, salt);
   this.password = hashedPassword;
-
-  this.confirmPassword = undefined;
   next();
 });
 
